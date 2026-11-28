@@ -23,10 +23,11 @@ Full artifacts: [`evaluation/report.json`](report.json) and
 Tuning logs and per-config reports: [`evaluation/tuning/`](tuning/).
 
 Model weights are **not stored in git** — the 133 MB file exceeds GitHub's
-100 MB blob limit. Either fetch the published asset:
+100 MB blob limit. Either fetch the published asset (verified against the
+tracked checksum):
 
 ```bash
-gh release download model-v1 -p model.safetensors -D models/intent_classifier
+scripts/fetch_model.sh
 ```
 
 or regenerate them with the training command below. Everything else in

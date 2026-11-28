@@ -88,6 +88,9 @@ python inference/api.py
 
 The API is then available at `http://localhost:8000/docs`.
 
+To serve the published model without retraining, skip step 4 and fetch the
+released weights instead (checksum-verified): `scripts/fetch_model.sh`.
+
 ## Baseline
 
 The post-repair, post-tuning grouped-holdout baseline is recorded in
@@ -128,6 +131,8 @@ some intents out of test, so check `data/processed/split_report.json`.
 | `evaluation/BASELINE.md` | Current baseline, tuning history, weak classes |
 | `evaluation/tuning/results.json` | Sweep results (validation macro-F1 per config) |
 | `models/intent_classifier/` | Promoted model served by the API (weights via release asset, see `BASELINE.md`) |
+| `models/intent_classifier/model.safetensors.sha256` | Pinned checksum for the released weights |
+| `scripts/fetch_model.sh` | Download + verify the released weights |
 | `tests/test_metrics.py` | Regression test for metric averaging |
 
 ## Quarantine and regeneration
