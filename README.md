@@ -91,6 +91,11 @@ The API is then available at `http://localhost:8000/docs`.
 To serve the published model without retraining, skip step 4 and fetch the
 released weights instead (checksum-verified): `scripts/fetch_model.sh`.
 
+`POST /predict` rejects blank text with 422 and reports `clarification_reason`
+(`low_confidence` or `negation`). The confidence gate is
+`CONFIG_ASSIST_THRESHOLD` (default 0.65); the negation guard can be disabled
+with `CONFIG_ASSIST_NEGATION_GUARD=0`.
+
 ## Baseline
 
 The post-repair, post-tuning grouped-holdout baseline is recorded in

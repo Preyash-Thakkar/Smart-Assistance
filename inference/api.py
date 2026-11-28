@@ -16,12 +16,19 @@ import json
 import os
 
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from setfit import SetFitModel
+
+try:  # imported as ``inference.api`` (uvicorn / tests)
+    from inference.guards import clean_text, has_negated_symptom
+except ImportError:  # run as ``python inference/api.py``
+    from guards import clean_text, has_negated_symptom
 
 MODEL_PATH = os.environ.get("CONFIG_ASSIST_MODEL", os.path.join("models", "intent_classifier"))
 DB_PATH = os.environ.get("CONFIG_ASSIST_DB", os.path.join("data", "processed", "complains_cleaned.json"))
 CONFIDENCE_THRESHOLD = float(os.environ.get("CONFIG_ASSIST_THRESHOLD", "0.65"))
+# "not too loud, but muffled" is auto-applied without this guard.
+NEGATION_GUARD = os.environ.get("CONFIG_ASSIST_NEGATION_GUARD", "1") != "0"
 
 app = FastAPI(title="WeHear Config Assist AI")
 
@@ -36,6 +43,11 @@ with open(DB_PATH, "r", encoding="utf-8") as handle:
 class ComplaintRequest(BaseModel):
     text: str
     device_id: int
+
+    @field_validator("text")
+    @classmethod
+    def _require_text(cls, value: str) -> str:
+        return clean_text(value)
 
 
 def select_solution(intent: str, device_id: int) -> tuple[list | None, str, int]:
@@ -70,7 +82,13 @@ def predict_intent(request: ComplaintRequest) -> dict:
     prediction = str(model.predict([request.text])[0])
     probabilities = model.predict_proba([request.text])[0]
     confidence = float(max(probabilities))
-    needs_clarification = confidence < CONFIDENCE_THRESHOLD
+
+    if NEGATION_GUARD and has_negated_symptom(request.text):
+        clarification_reason = "negation"
+    elif confidence < CONFIDENCE_THRESHOLD:
+        clarification_reason = "low_confidence"
+    else:
+        clarification_reason = None
 
     solution, selection, candidate_count = select_solution(prediction, request.device_id)
 
@@ -79,7 +97,8 @@ def predict_intent(request: ComplaintRequest) -> dict:
         "device_id": request.device_id,
         "predicted_intent": prediction,
         "confidence_percent": round(confidence * 100, 2),
-        "needs_clarification": needs_clarification,
+        "needs_clarification": clarification_reason is not None,
+        "clarification_reason": clarification_reason,
         "selection_reason": selection,
         "candidate_records": candidate_count,
         "dsp_actions": solution if solution is not None else "No hardware mapping found for this device.",

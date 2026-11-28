@@ -15,6 +15,9 @@ models/experiments/
 # Tuning run logs (large; results.json and the per-run *_val.json reports are kept)
 evaluation/tuning/*.log
 
+# Generated real-data check report (regenerate with scripts/eval_real.py)
+evaluation/real_check.json
+
 # Model weights: 133 MB exceeds GitHub's 100 MB blob limit, so the promoted
 # weights are published as a release asset instead of a tracked blob:
 #   gh release download model-v1 -p model.safetensors -D models/intent_classifier
