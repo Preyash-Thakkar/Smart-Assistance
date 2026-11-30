@@ -21,7 +21,7 @@ import os
 import time
 
 from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import RedirectResponse, Response, StreamingResponse
 from pydantic import BaseModel, field_validator
 from setfit import SetFitModel
 
@@ -89,6 +89,18 @@ def select_solution(intent: str, device_id: int) -> tuple[list | None, str, int]
         record = generic[0]
         return record.get("complaint_solution", []), "generic_record", len(candidates)
     return None, "no_match", len(candidates)
+
+
+@app.get("/", include_in_schema=False)
+def index() -> RedirectResponse:
+    """Opening the bare host in a browser should not 404."""
+    return RedirectResponse(url="/docs")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> Response:
+    """Browsers request this automatically; answer quietly."""
+    return Response(status_code=204)
 
 
 @app.get("/health")
