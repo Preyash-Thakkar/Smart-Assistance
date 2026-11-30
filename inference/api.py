@@ -50,8 +50,8 @@ MESSAGES = {
         "are hearing?"
     ),
     "unsupported_for_device": (
-        "I understood the problem, but this device has no automatic adjustment "
-        "for it. Please contact support or try a different device."
+        "I understood the problem, but I don't have an automatic adjustment for "
+        "it yet. Please contact support."
     ),
 }
 
@@ -64,10 +64,26 @@ print(f"Loading DSP database from {DB_PATH} ...")
 with open(DB_PATH, "r", encoding="utf-8") as handle:
     database = json.load(handle)
 
+# Device ids that actually appear in the DSP records. Anything else is a client
+# bug (typo, stale id) and would otherwise fall back silently to a generic
+# payload or to "no mapping".
+KNOWN_DEVICES = sorted(
+    {device for record in database for device in (record.get("devices") or [])}
+)
+
 
 class ComplaintRequest(BaseModel):
     text: str
     device_id: int
+
+    @field_validator("device_id")
+    @classmethod
+    def _known_device(cls, value: int) -> int:
+        if value not in KNOWN_DEVICES:
+            raise ValueError(
+                f"unknown device_id {value}; known device ids are {KNOWN_DEVICES}"
+            )
+        return value
 
     @field_validator("text")
     @classmethod
@@ -111,6 +127,7 @@ def health() -> dict:
         "database": DB_PATH,
         "records": len(database),
         "labels": len(getattr(model, "labels", [])),
+        "devices": KNOWN_DEVICES,
     }
 
 
@@ -237,8 +254,16 @@ def chat_completions(request: ChatCompletionRequest, x_device_id: str | None = H
     text = _last_user_text(request.messages)
     try:
         device_id = int(x_device_id) if x_device_id else (request.device_id or DEFAULT_DEVICE)
-    except ValueError:
-        device_id = DEFAULT_DEVICE
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=422,
+            detail=f"device id must be an integer; known ids are {KNOWN_DEVICES}",
+        )
+    if device_id not in KNOWN_DEVICES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"unknown device_id {device_id}; known device ids are {KNOWN_DEVICES}",
+        )
 
     if not text.strip():
         # Same contract as /predict: refuse to guess on empty input.
