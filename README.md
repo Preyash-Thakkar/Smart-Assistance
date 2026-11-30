@@ -89,24 +89,40 @@ python inference/api.py
 
 The API is then available at `http://localhost:8000/docs`.
 
+Two interfaces are served from the same model:
+
+* `POST /predict` — the native contract above, for the app.
+* `GET /v1/models` and `POST /v1/chat/completions` — an OpenAI-compatible
+  shim for chat clients (mobile SDKs, Open WebUI, LibreChat). The reply text is
+  in `choices[0].message.content`; the full native result is in `wehhear`.
+  Send `device_id` in the body or as an `X-Device-Id` header, otherwise
+  `CONFIG_ASSIST_DEFAULT_DEVICE` (6) is used. Streaming is supported.
+
+```bash
+curl -s localhost:8000/v1/chat/completions -H 'content-type: application/json' \
+  -d '{"messages":[{"role":"user","content":"everything sounds muffled and dull"}]}'
+```
+
 To serve the published model without retraining, skip step 4 and fetch the
 released weights instead (checksum-verified): `scripts/fetch_model.sh`.
 
-`POST /predict` returns one of three `status` values, so the app never has to
-guess what to show:
+`POST /predict` returns one of four `status` values, and `message` is **always
+a non-null string** so the client can render it directly:
 
 | `status` | Meaning | `message` | `dsp_actions` |
 |---|---|---|---|
-| `ok` | In scope and confident | `null` | DSP payload |
+| `ok` | In scope and confident | the adjustment text, e.g. "Amplify mid frequencies…" | DSP payload |
 | `needs_clarification` | In scope, but ambiguous or negated | ask the user to rephrase | `null` |
 | `out_of_scope` | Not a hearing-aid sound problem | polite refusal | `null` |
+| `unsupported_for_device` | Understood, but no DSP record for this device | contact-support text | `null` |
 
 `clarification_reason` explains the decision (`low_confidence`, `negation`,
-`no_domain_term`). `predicted_intent` is `null` for refused prompts so a guessed
-label cannot leak into the UI. Blank text returns 422. The confidence gate is
-`CONFIG_ASSIST_THRESHOLD` (0.65); the negation and domain guards can be disabled
-with `CONFIG_ASSIST_NEGATION_GUARD=0` and `CONFIG_ASSIST_DOMAIN_GUARD=0`.
-Re-check the routing trade-off with `python scripts/eval_scope.py`.
+`no_domain_term`, `no_device_mapping`). `predicted_intent` is `null` for
+refused prompts so a guessed label cannot leak into the UI. Blank text returns
+422. The confidence gate is `CONFIG_ASSIST_THRESHOLD` (0.65); the negation and
+domain guards can be disabled with `CONFIG_ASSIST_NEGATION_GUARD=0` and
+`CONFIG_ASSIST_DOMAIN_GUARD=0`. Re-check the routing trade-off with
+`python scripts/eval_scope.py`.
 
 ## Baseline
 
