@@ -15,7 +15,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from inference.guards import clean_text, has_negated_symptom  # noqa: E402
+from inference.guards import clean_text, decide_route, has_domain_term, has_negated_symptom  # noqa: E402
 
 
 class CleanTextTest(unittest.TestCase):
@@ -56,6 +56,57 @@ class NegatedSymptomTest(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 self.assertFalse(has_negated_symptom(text))
+
+
+class DomainTermTest(unittest.TestCase):
+    def test_recognises_valid_complaints(self):
+        for text in (
+            "everything sounds muffled and dull",
+            "the background noise in restaurants is too loud",
+            "there is a whistling when I talk",
+            "people's voices are too quiet",
+            "too much bass",
+            "my own voice sounds hollow",
+            "the alarm is too loud",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(has_domain_term(text))
+
+    def test_flags_unrelated_prompts(self):
+        for text in (
+            "my battery dies quickly",
+            "what's the weather today",
+            "how do i reset my password",
+            "what is the capital of France",
+            "hello",
+            "how many calories in a banana",
+            "please install the software update",  # "soft" inside "software"
+            "try again later",  # "gain" inside "again"
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(has_domain_term(text))
+
+
+class DecideRouteTest(unittest.TestCase):
+    def test_routes_ok(self):
+        status, reason = decide_route("everything sounds muffled", 0.88)
+        self.assertEqual(status, "ok")
+        self.assertIsNone(reason)
+
+    def test_routes_out_of_scope(self):
+        status, reason = decide_route("what is the weather today", 0.90)
+        self.assertEqual(status, "out_of_scope")
+        self.assertEqual(reason, "no_domain_term")
+
+    def test_routes_clarify_negation(self):
+        status, reason = decide_route("it is not too loud, but speech is muffled", 0.85)
+        self.assertEqual(status, "needs_clarification")
+        self.assertEqual(reason, "negation")
+
+    def test_routes_clarify_low_confidence(self):
+        status, reason = decide_route("too loud", 0.50)
+        self.assertEqual(status, "needs_clarification")
+        self.assertEqual(reason, "low_confidence")
 
 
 if __name__ == "__main__":

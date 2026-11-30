@@ -2,7 +2,8 @@
 
 Hearing-aid complaint understanding: a user describes a problem in natural
 language, the model predicts an acoustic **intent**, and the API returns the
-matching DSP configuration payload.
+matching DSP configuration payload. Requests outside the 31-intent taxonomy are
+refused rather than answered.
 
 > **Branch note:** the dataset exists on `main`; the runnable pipeline and the
 > trained model live on `first-model`.
@@ -91,10 +92,21 @@ The API is then available at `http://localhost:8000/docs`.
 To serve the published model without retraining, skip step 4 and fetch the
 released weights instead (checksum-verified): `scripts/fetch_model.sh`.
 
-`POST /predict` rejects blank text with 422 and reports `clarification_reason`
-(`low_confidence` or `negation`). The confidence gate is
-`CONFIG_ASSIST_THRESHOLD` (default 0.65); the negation guard can be disabled
-with `CONFIG_ASSIST_NEGATION_GUARD=0`.
+`POST /predict` returns one of three `status` values, so the app never has to
+guess what to show:
+
+| `status` | Meaning | `message` | `dsp_actions` |
+|---|---|---|---|
+| `ok` | In scope and confident | `null` | DSP payload |
+| `needs_clarification` | In scope, but ambiguous or negated | ask the user to rephrase | `null` |
+| `out_of_scope` | Not a hearing-aid sound problem | polite refusal | `null` |
+
+`clarification_reason` explains the decision (`low_confidence`, `negation`,
+`no_domain_term`). `predicted_intent` is `null` for refused prompts so a guessed
+label cannot leak into the UI. Blank text returns 422. The confidence gate is
+`CONFIG_ASSIST_THRESHOLD` (0.65); the negation and domain guards can be disabled
+with `CONFIG_ASSIST_NEGATION_GUARD=0` and `CONFIG_ASSIST_DOMAIN_GUARD=0`.
+Re-check the routing trade-off with `python scripts/eval_scope.py`.
 
 ## Baseline
 

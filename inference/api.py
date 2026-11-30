@@ -20,15 +20,31 @@ from pydantic import BaseModel, field_validator
 from setfit import SetFitModel
 
 try:  # imported as ``inference.api`` (uvicorn / tests)
-    from inference.guards import clean_text, has_negated_symptom
+    from inference.guards import clean_text, decide_route
 except ImportError:  # run as ``python inference/api.py``
-    from guards import clean_text, has_negated_symptom
+    from guards import clean_text, decide_route
 
 MODEL_PATH = os.environ.get("CONFIG_ASSIST_MODEL", os.path.join("models", "intent_classifier"))
 DB_PATH = os.environ.get("CONFIG_ASSIST_DB", os.path.join("data", "processed", "complains_cleaned.json"))
 CONFIDENCE_THRESHOLD = float(os.environ.get("CONFIG_ASSIST_THRESHOLD", "0.65"))
 # "not too loud, but muffled" is auto-applied without this guard.
 NEGATION_GUARD = os.environ.get("CONFIG_ASSIST_NEGATION_GUARD", "1") != "0"
+# Decline prompts with no hearing-aid vocabulary instead of guessing an intent.
+DOMAIN_GUARD = os.environ.get("CONFIG_ASSIST_DOMAIN_GUARD", "1") != "0"
+
+MESSAGES = {
+    "ok": None,
+    "needs_clarification": (
+        "I'm not sure I understood that. Could you describe the sound problem "
+        "in a few more words?"
+    ),
+    "out_of_scope": (
+        "Sorry, I can only help with hearing-aid sound problems - for example "
+        "loudness, background noise, muffled or distorted sound, speech "
+        "clarity, your own voice, or whistling. Could you describe what you "
+        "are hearing?"
+    ),
+}
 
 app = FastAPI(title="WeHear Config Assist AI")
 
@@ -83,25 +99,36 @@ def predict_intent(request: ComplaintRequest) -> dict:
     probabilities = model.predict_proba([request.text])[0]
     confidence = float(max(probabilities))
 
-    if NEGATION_GUARD and has_negated_symptom(request.text):
-        clarification_reason = "negation"
-    elif confidence < CONFIDENCE_THRESHOLD:
-        clarification_reason = "low_confidence"
-    else:
-        clarification_reason = None
+    status, reason = decide_route(
+        request.text,
+        confidence,
+        threshold=CONFIDENCE_THRESHOLD,
+        domain_guard=DOMAIN_GUARD,
+        negation_guard=NEGATION_GUARD,
+    )
 
-    solution, selection, candidate_count = select_solution(prediction, request.device_id)
+    if status == "ok":
+        solution, selection, candidate_count = select_solution(prediction, request.device_id)
+        dsp_actions = solution if solution is not None else "No hardware mapping found for this device."
+    else:
+        # Never return an applicable payload when we are not answering.
+        solution, selection, candidate_count = None, "not_applied", 0
+        dsp_actions = None
 
     return {
         "user_input": request.text,
         "device_id": request.device_id,
-        "predicted_intent": prediction,
+        "status": status,
+        "message": MESSAGES[status],
+        # Do not expose a guessed intent for a refused prompt; the app should
+        # only ever show a clarification or the refusal message.
+        "predicted_intent": prediction if status != "out_of_scope" else None,
         "confidence_percent": round(confidence * 100, 2),
-        "needs_clarification": clarification_reason is not None,
-        "clarification_reason": clarification_reason,
+        "needs_clarification": status == "needs_clarification",
+        "clarification_reason": reason,
         "selection_reason": selection,
         "candidate_records": candidate_count,
-        "dsp_actions": solution if solution is not None else "No hardware mapping found for this device.",
+        "dsp_actions": dsp_actions,
     }
 
 
