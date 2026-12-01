@@ -119,7 +119,7 @@ a non-null string** so the client can render it directly:
 `clarification_reason` explains the decision (`low_confidence`, `negation`,
 `no_domain_term`, `no_device_mapping`). `predicted_intent` is `null` for
 refused prompts so a guessed label cannot leak into the UI. Blank text returns
-422. The confidence gate is `CONFIG_ASSIST_THRESHOLD` (0.65); the negation and
+422. The confidence gate is `CONFIG_ASSIST_THRESHOLD` (0.40); the negation and
 domain guards can be disabled with `CONFIG_ASSIST_NEGATION_GUARD=0` and
 `CONFIG_ASSIST_DOMAIN_GUARD=0`. Re-check the routing trade-off with
 `python scripts/eval_scope.py`.

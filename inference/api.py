@@ -32,7 +32,7 @@ except ImportError:  # run as ``python inference/api.py``
 
 MODEL_PATH = os.environ.get("CONFIG_ASSIST_MODEL", os.path.join("models", "intent_classifier"))
 DB_PATH = os.environ.get("CONFIG_ASSIST_DB", os.path.join("data", "processed", "complains_cleaned.json"))
-CONFIDENCE_THRESHOLD = float(os.environ.get("CONFIG_ASSIST_THRESHOLD", "0.65"))
+CONFIDENCE_THRESHOLD = float(os.environ.get("CONFIG_ASSIST_THRESHOLD", "0.40"))
 # "not too loud, but muffled" is auto-applied without this guard.
 NEGATION_GUARD = os.environ.get("CONFIG_ASSIST_NEGATION_GUARD", "1") != "0"
 # Decline prompts with no hearing-aid vocabulary instead of guessing an intent.

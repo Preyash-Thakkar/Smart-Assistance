@@ -107,7 +107,7 @@ justification for the dataset:
   human-reviewed.
 * The metric is intent accuracy, not end-to-end DSP-action accuracy.
 * Confidence is not calibrated: several correct predictions fall below the
-  API's `0.65` clarification threshold.
+  API's `0.40` clarification threshold.
 
 ## Reproduce
 

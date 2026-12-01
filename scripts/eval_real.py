@@ -76,7 +76,7 @@ def main() -> None:
     parser.add_argument("--dataset", choices=("real-source", "file"), default="real-source")
     parser.add_argument("--data", help="JSONL with text/intent_code rows (for --dataset file)")
     parser.add_argument("--model-dir", default=DEFAULT_MODEL)
-    parser.add_argument("--threshold", type=float, default=0.65)
+    parser.add_argument("--threshold", type=float, default=0.40)
     parser.add_argument("--report-out", default=os.path.join(ROOT, "evaluation", "real_check.json"))
     args = parser.parse_args()
 

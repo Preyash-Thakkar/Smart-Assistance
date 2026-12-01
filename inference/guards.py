@@ -113,7 +113,7 @@ def has_domain_term(text: str) -> bool:
 def decide_route(
     text: str,
     confidence: float,
-    threshold: float = 0.65,
+    threshold: float = 0.40,
     domain_guard: bool = True,
     negation_guard: bool = True,
 ) -> tuple[str, str | None]:

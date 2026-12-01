@@ -104,7 +104,7 @@ class DecideRouteTest(unittest.TestCase):
         self.assertEqual(reason, "negation")
 
     def test_routes_clarify_low_confidence(self):
-        status, reason = decide_route("too loud", 0.50)
+        status, reason = decide_route("too loud", 0.30)
         self.assertEqual(status, "needs_clarification")
         self.assertEqual(reason, "low_confidence")
 

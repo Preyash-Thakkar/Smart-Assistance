@@ -49,4 +49,4 @@ python scripts/eval_real.py --dataset file --data data/real/utterances.jsonl
 Reports accuracy, macro-F1, per-class F1, the clarification split at the
 current threshold, latency percentiles and every misclassified row, and writes
 `evaluation/real_check.json`. Use those confidences to set
-`CONFIG_ASSIST_THRESHOLD` from data instead of the current 0.65 default.
+`CONFIG_ASSIST_THRESHOLD` from data instead of the current 0.40 default.
